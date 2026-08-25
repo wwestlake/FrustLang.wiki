@@ -38,8 +38,10 @@ A few things worth noticing already, since they're true of every Frust program:
 There's no separate "compile then run" step yet for quick scripts — `frust_compiler` runs a file directly, JIT-compiling it on the spot:
 
 ```
-bin\Debug\frust_compiler.exe hello.frust
+frust_compiler.exe hello.frust
 ```
+
+(Run it from wherever `frust_compiler.exe` actually lives for you — `bin\Debug\` or `bin\Release\` if you built from source, or wherever you extracted it if you're using a downloaded release build.)
 
 You should see the program's own output (`Hello, Frust!`) followed by the compiler's own debug trace (an AST dump and a final exit-code line) — that surrounding output comes from the compiler itself, not your program; only the `Hello, Frust!` line is what your code actually printed.
 
