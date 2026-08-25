@@ -4,14 +4,49 @@ Frust is a compiled language built on LLVM. This page gets you from "nothing ins
 
 ## Building the compiler
 
-Frust doesn't ship prebuilt binaries yet — you build `frust_compiler` from source. From `projects/01_language_paradigms/02_functional`:
+### 1. Prerequisites
+
+You'll need LLVM (via vcpkg), CMake, a Visual Studio 2022 toolchain, and WinFlexBison installed first. See the main [README](https://github.com/wwestlake/FrustLang)'s Building section for the full list — this page assumes those are already in place.
+
+### 2. Clone the repository
+
+`06_frust_library` (the standard library) is a git submodule, so clone with `--recurse-submodules` — a plain clone leaves that directory empty and later steps will fail:
+
+```
+git clone --recurse-submodules https://github.com/wwestlake/FrustLang.git
+```
+
+(Already have a plain clone with no submodule content? Run `git submodule update --init` inside it instead of re-cloning.)
+
+### 3. Navigate to Frust core
+
+Everything in this section happens inside the core compiler's own directory — not the repo root:
+
+```
+cd FrustLang\projects\01_language_paradigms\02_functional
+```
+
+This is the directory that actually contains the CMake preset for the compiler itself; other subprojects (the IDE, etc.) have their own separate build directories elsewhere in `projects\`, covered later in this tutorial.
+
+### 4. Configure
+
+Still inside `projects\01_language_paradigms\02_functional`:
 
 ```
 cmake --preset windows-vcpkg
+```
+
+This creates a `build\` subdirectory right there (`projects\01_language_paradigms\02_functional\build\`) and configures it — the preset is what supplies the LLVM/WinFlexBison paths for this machine's toolchain, so use it rather than a bare `cmake ..` (which won't find LLVM on its own).
+
+### 5. Build
+
+Same directory:
+
+```
 cmake --build build --config Debug
 ```
 
-This produces `frust_compiler.exe` under the repo's top-level `bin/Debug/` directory. See the main [README](https://github.com/wwestlake/FrustLang) for the full list of required tools (LLVM, CMake, a Visual Studio 2022 toolchain, WinFlexBison).
+This compiles `frust_compiler` (and `frate`, pulled in alongside it). When it finishes, the actual executables don't stay in that local `build\` folder — they land in the **repository's top-level** `bin\Debug\` directory: `FrustLang\bin\Debug\frust_compiler.exe`.
 
 ## Your first program
 
