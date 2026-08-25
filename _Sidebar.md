@@ -1,6 +1,5 @@
 - [Home](Home)
 - [Tutorial](10-Build-a-Tiny-Dungeon)
-  - [The Entrance Hall](11-The-Entrance-Hall)
   - [Give the Room a Voice](12-Give-the-Room-a-Voice)
   - [The Cellar Door](13-The-Cellar-Door)
   - [Turns and Torches](20-Turns-and-Torches)
