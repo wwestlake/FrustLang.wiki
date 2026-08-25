@@ -15,7 +15,7 @@ Shows the parsed AST of whatever file is currently open in the editor — useful
 Contextual/reference information about your current project.
 
 ## Frate Package Manager
-A panel for managing your project's dependencies via `frate` (see [Standard Library](13-Standard-Library)) without leaving the IDE.
+A panel for managing your project's dependencies via `frate` (see [Frate Projects](03-Frate-Projects)) without leaving the IDE.
 
 ## AI Assistant
 An in-IDE chat assistant panel.

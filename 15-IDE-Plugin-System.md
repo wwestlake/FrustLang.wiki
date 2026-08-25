@@ -14,7 +14,7 @@ The manifest is a JSON string (embedded as a plain Frust string literal — henc
 
 ## A plugin file is self-contained
 
-A plugin can't `use` the standard library — `frust_plugin_load()` compiles exactly one file, and `use self::` only resolves through `frate`'s multi-file build (see [Standard Library](13-Standard-Library)). So a plugin declares its own `extern fn`s directly for whatever it needs, even functions the standard library also wraps:
+A plugin can't `use` the standard library — `frust_plugin_load()` compiles exactly one file, and `use self::` only resolves through Frate's multi-file build (see [Frate Projects](03-Frate-Projects)). So a plugin declares its own `extern fn`s directly for whatever it needs, even functions the standard library also wraps:
 
 ```frust
 extern fn strstr(haystack: String, needle: String) -> String;
