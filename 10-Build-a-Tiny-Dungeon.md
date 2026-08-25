@@ -14,52 +14,28 @@ cd tiny_dungeon
 ```
 
 `frate new` creates `tiny_dungeon` with an executable `frate.json` and a
-`src\main.fr` source file. We want the standard library's friendly printing
-functions, so add `core` to this pod:
+`src\main.fr` source file. Before we change anything, make sure the fresh
+project itself can build and run:
 
 ```text
-frate add core 1.0.0
+frate build
+frate run
 ```
 
-## The Entrance Hall
-
-Open `src\main.fr`. Replace its contents with this:
+The generated `src\main.fr` is deliberately small:
 
 ```frust
-import core, "current";
-
-struct Room { name: String, description: String }
+// Frust pod: tiny_dungeon
 
 fn main() -> i64 = {
-    let start: Room = Room {
-        name: "Entrance Hall",
-        description: "A cold stone hall. Torches flicker on the walls."
-    };
-    println_str(start.name);
-    println_str(start.description);
     0
 }
 ```
 
-`Room` is a struct: a named shape for related fields. `start.name` reads one
-field. FRust function bodies use `= { ... }`; the final `0` is the exit code.
-
-Now invoke the tool that builds and runs your pod:
-
-```text
-frate run
-```
-
-It prints:
-
-```text
-Entrance Hall
-A cold stone hall. Torches flicker on the walls.
-```
-
-The verified copy of this first program is
-`examples/tutorial-first-program/src/main.fr` in the FRust repository.
+It has no program output yet. A clean `frate run` means FRate compiled the
+one source file, linked the executable, and ran it successfully. Now we have
+a healthy project to turn into a dungeon.
 
 ## Continue
 
-Previous: [Home](Home) | Next: [Give the Room a Voice](12-Give-the-Room-a-Voice)
+Previous: [Home](Home) | Next: [The Entrance Hall](11-The-Entrance-Hall)

@@ -41,4 +41,4 @@ The verified snapshot is `examples/tutorial-dungeon/02-room-voice/src/main.fr`.
 
 ## Continue
 
-Previous: [Tutorial](10-Build-a-Tiny-Dungeon) | Next: [The Cellar Door](13-The-Cellar-Door)
+Previous: [The Entrance Hall](11-The-Entrance-Hall) | Next: [The Cellar Door](13-The-Cellar-Door)
