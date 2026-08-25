@@ -2,6 +2,8 @@
 
 Frust is a compiled language built on LLVM. This page gets you from "nothing installed" to your first running Frust program.
 
+> **Using a release ZIP?** Download and extract the latest build from the [Releases](https://github.com/wwestlake/FrustLang/releases) page. You do not need LLVM to run the compiler, `frate`, or the IDE. LLVM is only needed when building Frust itself from source.
+
 ## Building the compiler
 
 ### 1. Prerequisites
