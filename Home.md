@@ -2,7 +2,33 @@
 
 Frust is a compiled, systems-level programming language built to be fast, embeddable, and explicit about memory — no garbage collector, no hidden runtime cost, and no ambiguity about when cleanup happens. It compiles to native x86 and also supports JIT compilation, meaning Frust code can run inside a host application just as easily as it runs standalone.
 
-This wiki is the home for Frust's documentation and design notes. It's new and growing — for now, the most authoritative day-to-day references are the docs living directly in the repository, linked below.
+This wiki is the home for Frust's documentation and design notes — including a full, hands-on language tutorial, written for developers who are new to Frust's syntax specifically (not to programming in general).
+
+## Tutorial
+
+1. [Getting Started](01-Getting-Started) — building the compiler, your first program
+2. [Variables and Types](02-Variables-and-Types)
+3. [Functions](03-Functions)
+4. [Structs](04-Structs)
+5. [Control Flow](05-Control-Flow)
+6. [Memory and Ownership](06-Memory-and-Ownership) — `own`, `shared`, `raw`
+7. [Interfaces](07-Interfaces)
+8. [Generics](08-Generics)
+9. [Collections](09-Collections) — `Vector<T>`
+10. [Result and Option](10-Result-and-Option)
+11. [Closures](11-Closures)
+12. [Live Metaprogramming](12-Metaprogramming) — `quote`/`unquote`/`build_time`
+13. [Standard Library](13-Standard-Library) — what `core` gives you, and `frate`
+
+### The IDE
+
+14. [IDE Overview](14-IDE-Overview)
+15. [IDE Plugin System](15-IDE-Plugin-System)
+16. [IDE Panels Reference](16-IDE-Panels-Reference)
+17. [Building the IDE from Source](17-IDE-Building-From-Source)
+18. [Writing Your First Plugin](18-IDE-Writing-Your-First-Plugin)
+
+Every code example in this tutorial has been run through the real compiler and checked against its actual, hand-predicted output before publishing — not just written from the grammar.
 
 ## Key features
 
