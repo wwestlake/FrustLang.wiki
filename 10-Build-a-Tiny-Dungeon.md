@@ -16,3 +16,7 @@ and the release pipeline builds and runs them before a Frust release ships.
 4. [Turns and Torches](20-Turns-and-Torches) - mutable state and loops
 
 Install details live on [Install Frust](01-Install-Frust), where they belong.
+
+## Continue
+
+Previous: [Home](Home) | Next: [The Entrance Hall](11-The-Entrance-Hall)

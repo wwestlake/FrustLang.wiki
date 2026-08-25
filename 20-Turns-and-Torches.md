@@ -37,3 +37,7 @@ The verified snapshot is `examples/tutorial-dungeon/04-turn-loop/src/main.fr`.
 This is the end of the first arc: data, functions, a branch, and mutable
 state. We add commands, inventory, and save/load only when their code is just
 as runnable and release-verified.
+
+## Continue
+
+Previous: [The Cellar Door](13-The-Cellar-Door) | Next: [Home](Home)

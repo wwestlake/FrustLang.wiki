@@ -45,4 +45,7 @@ A cold stone hall. Torches flicker on the walls.
 ```
 
 The verified snapshot is `examples/tutorial-first-program/src/main.fr`.
-Next: [Give the Room a Voice](12-Give-the-Room-a-Voice).
+
+## Continue
+
+Previous: [Build a Tiny Dungeon](10-Build-a-Tiny-Dungeon) | Next: [Give the Room a Voice](12-Give-the-Room-a-Voice)

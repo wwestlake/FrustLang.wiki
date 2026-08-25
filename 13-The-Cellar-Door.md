@@ -39,4 +39,7 @@ The door is locked. It is enjoying this.
 ```
 
 The verified snapshot is `examples/tutorial-dungeon/03-locked-exit/src/main.fr`.
-Next: [Turns and Torches](20-Turns-and-Torches).
+
+## Continue
+
+Previous: [Give the Room a Voice](12-Give-the-Room-a-Voice) | Next: [Turns and Torches](20-Turns-and-Torches)

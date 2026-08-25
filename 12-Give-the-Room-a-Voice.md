@@ -38,4 +38,7 @@ Someone labeled the danger zone 'probably fine.'
 ```
 
 The verified snapshot is `examples/tutorial-dungeon/02-room-voice/src/main.fr`.
-Next: [The Cellar Door](13-The-Cellar-Door).
+
+## Continue
+
+Previous: [The Entrance Hall](11-The-Entrance-Hall) | Next: [The Cellar Door](13-The-Cellar-Door)
