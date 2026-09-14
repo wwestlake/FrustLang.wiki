@@ -7,7 +7,7 @@ We want the standard library's friendly printing functions. From the
 `tiny_dungeon` pod you just created, add `core`:
 
 ```text
-frate add core 1.0.0
+frate add core 1.0.1
 ```
 
 Now open `src\main.fr`. Replace its contents with this:

@@ -6,7 +6,7 @@ source files. From the directory where you keep projects:
 ```text
 frate new tiny_dungeon
 cd tiny_dungeon
-frate add core 1.0.0
+frate add core 1.0.1
 frate build
 frate run
 ```
