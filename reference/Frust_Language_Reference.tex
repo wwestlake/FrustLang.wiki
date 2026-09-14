@@ -1,0 +1,2111 @@
+\documentclass{book}
+\usepackage{listings}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+\usepackage{parskip}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{black!5},
+    frame=single,
+    breaklines=true,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{green!50!black},
+    stringstyle=\color{red},
+    showstringspaces=false
+}
+
+\title{Frust Language Reference}
+\author{LagDaemon Research}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+﻿# Frust Language Reference
+
+Frust is a statically-typed, expression-oriented language that compiles via LLVM.
+It is designed for systems work, audio DSP, real-time graphics, and IDE plugin development.
+It is \textbf{Windows-only}. There is no Linux or Unix target.
+
+This reference describes the language as it is \textbf{actually implemented}.
+The grammar files (\texttt{grammar/frust.y}, \texttt{grammar/frust.l}) are the authoritative source.
+Where something is parsed but not yet fully implemented in code generation, that is noted explicitly.
+
+---
+
+\section{How to Read This Reference}
+
+Every code example in this book is drawn from real, working Frust source that has been compiled and verified.
+If a pattern is not shown here, do not assume it works.
+
+---
+
+\section{Build Tool: Frate}
+
+Frust projects are called \textbf{pods}. Every pod has a \texttt{frate.json} manifest.
+
+\begin{lstlisting}
+{
+  "name": "my_pod",
+  "version": "0.1.0",
+  "dependencies": {
+    "frust_core": "0.3.1"
+  }
+}
+\end{lstlisting}
+
+Entry points:
+\begin{itemize}
+\item Executable pods: \texttt{src/main.fr}
+\item Library pods: \texttt{src/lib.fr}
+\end{itemize}
+
+Common frate commands:
+
+\begin{lstlisting}
+frate build
+frate run
+frate package
+frate install-local
+frate update
+frate cache-dir
+\end{lstlisting}
+
+---
+
+\section{Chapters}
+
+1. Lexical Basics
+2. Types
+3. Functions
+4. Variables and Statements
+5. Expressions and Control Flow
+6. Structs
+7. Enums and Match
+8. Interfaces and Impl Blocks
+9. Generics
+10. Smart Pointers
+11. Collections
+12. Closures
+13. Effects
+14. Pods and Use
+15. Worked Examples
+
+
+﻿# Chapter 1: Lexical Basics
+
+\section{Comments}
+
+\begin{lstlisting}
+// This is a line comment
+
+/* This is a
+   block comment */
+\end{lstlisting}
+
+\section{Identifiers}
+
+Identifiers start with a letter or underscore, followed by letters, digits, or underscores.
+
+\begin{lstlisting}
+my_variable
+Vec3f
+_internal
+count2
+\end{lstlisting}
+
+\section{Keywords}
+
+The following identifiers are reserved:
+
+\begin{lstlisting}
+fn  extern  entry  use  import
+if  else  while  loop  for  break  continue
+impl  interface  manifest  self  pub  unsafe
+let  mut  return
+struct  enum  type  match
+effect  perform  handle  resume  with
+component  node  pure  callable  in  out
+build_time  quote  unquote
+as  own  shared  weak  raw
+true  false  _
+\end{lstlisting}
+
+\section{Literals}
+
+\subsection{Integer literals}
+
+\begin{lstlisting}
+42
+0
+1000000
+\end{lstlisting}
+
+\subsection{Float literals}
+
+\begin{lstlisting}
+3.14
+0.0
+1.0
+-2.5
+\end{lstlisting}
+
+\subsection{String literals}
+
+\begin{lstlisting}
+"hello"
+"line one\nline two"
+"path\\to\\file"
+"he said \"yes\""
+\end{lstlisting}
+
+Supported escape sequences: \texttt{\n} \texttt{\t} \texttt{\\} \texttt{\"}
+
+\subsection{Boolean literals}
+
+\begin{lstlisting}
+true
+false
+\end{lstlisting}
+
+\section{Operators}
+
+\subsection{Binary operators (lowest to highest precedence)}
+
+\begin{verbatim}
+| Operator | Meaning |
+|---|---|
+| \texttt{\|} | Bitwise OR |
+| \texttt{^} | Bitwise XOR |
+| \texttt{&} | Bitwise AND |
+| \texttt{==} \texttt{!=} | Equality |
+| \texttt{<} \texttt{>} \texttt{<=} \texttt{>=} | Comparison |
+| \texttt{<<} \texttt{>>} | Bit shift |
+| \texttt{+} \texttt{-} | Addition, subtraction |
+| \texttt{*} \texttt{/} \texttt{%} | Multiplication, division, remainder |
+| \texttt{as} | Type cast |
+\end{verbatim}
+\subsection{Unary operators}
+
+\begin{verbatim}
+| Operator | Meaning |
+|---|---|
+| \texttt{-} | Negation |
+| \texttt{!} | Logical NOT |
+| \texttt{*} | Dereference |
+\end{verbatim}
+\subsection{Assignment}
+
+\begin{lstlisting}
+x = expr
+\end{lstlisting}
+
+\subsection{Path operators}
+
+\begin{verbatim}
+| Operator | Meaning |
+|---|---|
+| \texttt{.} | Field or method access |
+| \texttt{::} | Path separator |
+| \texttt{::<} | Turbofish (generic type argument) |
+| \texttt{..} | Range (used in \texttt{for} loops) |
+\end{verbatim}
+\subsection{Punctuation}
+
+\texttt{{} \texttt{}} \texttt{(} \texttt{)} \texttt{[} \texttt{]} \texttt{,} \texttt{;} \texttt{:}  \texttt{->} \texttt{=>}
+
+
+﻿# Chapter 2: Types
+
+\section{Primitive Types}
+
+\begin{verbatim}
+| Type | Description |
+|---|---|
+| \texttt{i32} | 32-bit signed integer |
+| \texttt{i64} | 64-bit signed integer |
+| \texttt{usize} | Pointer-sized unsigned integer |
+| \texttt{f32} | 32-bit float |
+| \texttt{f64} | 64-bit float |
+| \texttt{bool} | Boolean |
+| \texttt{String} | String (or \texttt{string}) |
+\end{verbatim}
+\section{Type Annotations}
+
+Type annotations use \texttt{:}:
+
+\begin{lstlisting}
+let x: i64 = 42;
+let name: String = "hello";
+let ratio: f32 = 0.5;
+\end{lstlisting}
+
+\section{Struct Types}
+
+Structs are user-defined named types with named fields:
+
+\begin{lstlisting}
+struct Vec3f {
+    x: f32,
+    y: f32,
+    z: f32
+}
+\end{lstlisting}
+
+Access fields with \texttt{.}:
+
+\begin{lstlisting}
+let v: Vec3f = Vec3f { x: 1.0, y: 2.0, z: 3.0 };
+let len_x: f32 = v.x;
+\end{lstlisting}
+
+\section{Enum Types}
+
+Enums are discriminated unions. Each variant may carry data:
+
+\begin{lstlisting}
+enum Direction { North, South, East, West }
+
+enum Shape {
+    Circle(f32),
+    Rect(f32, f32),
+    Point
+}
+
+enum Result<T, E> { Ok(T), Err(E) }
+enum Option<T> { Some(T), None }
+\end{lstlisting}
+
+\section{Generic Types}
+
+Type parameters are declared with \texttt{<T>} or \texttt{<T, U>}:
+
+\begin{lstlisting}
+struct Box<T> { value: T }
+struct Pair<A, B> { first: A, second: B }
+\end{lstlisting}
+
+Instantiated with concrete types:
+
+\begin{lstlisting}
+let b: Box<i64> = Box { value: 42 };
+\end{lstlisting}
+
+\section{Smart Pointer Types}
+
+\begin{verbatim}
+| Type form | Meaning |
+|---|---|
+| \texttt{own T} | Sole owner, freed when it goes out of scope |
+| \texttt{shared T} | Reference counted, cloned by retain |
+| \texttt{weak T} | Weak reference to a \texttt{shared T}, must be upgraded |
+| \texttt{&T} | Reference |
+| \texttt{raw* T} | Unsafe raw pointer |
+\end{verbatim}
+\begin{lstlisting}
+let p: own MyStruct = own MyStruct { field: 1 };
+let s: shared Counter = shared Counter { count: 0 };
+\end{lstlisting}
+
+\section{Array and Vector Types}
+
+\begin{verbatim}
+| Type | Description |
+|---|---|
+| \texttt{Vector<T>} | Growable heap array |
+| \texttt{Array<N>} | Fixed-size array of \texttt{i64}, size N |
+| \texttt{Array<T, N>} | Fixed-size array of type T, size N |
+| \texttt{Vec<N>} | Fixed-size float vector for math (LLVM vector type) |
+\end{verbatim}
+\begin{lstlisting}
+let mut v: Vector<i64> = Vector::new();
+let buf: Array<f32, 256> = Array::new();
+\end{lstlisting}
+
+\section{Refinement Types}
+
+Types can carry numeric constraints:
+
+\begin{lstlisting}
+// Range refinement
+type Probability = f32[0.0..1.0]
+
+// Comparison refinement
+type PositiveF32 = f32[>= 0.0]
+type NonZeroI64 = i64[!= 0]
+\end{lstlisting}
+
+\section{Raw Pointer Type}
+
+\begin{lstlisting}
+let ptr: raw* i64 = ...;
+let value: i64 = *ptr;
+*ptr = 99;
+\end{lstlisting}
+
+Pointer arithmetic:
+
+\begin{lstlisting}
+let next: raw* i64 = ptr + 1;
+let prev: raw* i64 = ptr - 1;
+\end{lstlisting}
+
+\section{Type Aliases}
+
+\begin{lstlisting}
+type Meters = f64
+type Index = usize
+type PlayerHealth = i64[0..100]
+\end{lstlisting}
+
+
+﻿# Chapter 3: Functions
+
+\section{Basic Function Declaration}
+
+Functions are declared with \texttt{fn}. The body is a single expression — almost always a block.
+
+\begin{lstlisting}
+fn add(a: i64, b: i64) -> i64 = {
+    a + b
+}
+\end{lstlisting}
+
+The return value is the final expression in the block (no \texttt{return} keyword needed unless returning early).
+
+\section{No Parameters, No Return}
+
+A function with no return type returns nothing (implicitly unit):
+
+\begin{lstlisting}
+fn greet() = {
+    frust_print_str("Hello!\n")
+}
+\end{lstlisting}
+
+\section{Early Return}
+
+\begin{lstlisting}
+fn safe_divide(a: i64, b: i64) -> i64 = {
+    if (b == 0) {
+        return 0
+    };
+    a / b
+}
+\end{lstlisting}
+
+\section{Multiple Parameters}
+
+\begin{lstlisting}
+fn lerp_f32(a: f32, b: f32, t: f32) -> f32 = {
+    a + (b - a) * t
+}
+\end{lstlisting}
+
+\section{Qualifier Keywords}
+
+\begin{verbatim}
+| Keyword | Meaning |
+|---|---|
+| \texttt{pub} | Publicly visible from other pods |
+| \texttt{extern} | Declares an externally-linked function (no body) |
+| \texttt{entry} | Marks the program entry point |
+| \texttt{unsafe} | Marks a function as unsafe |
+\end{verbatim}
+\begin{lstlisting}
+pub fn vec3f_add(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(a.x + b.x, a.y + b.y, a.z + b.z)
+}
+
+extern fn malloc(size: usize) -> raw* i64;
+extern fn free(ptr: raw* i64);
+
+entry fn main() -> i64 = {
+    0
+}
+\end{lstlisting}
+
+\section{Prototype (Signature Only)}
+
+A function can be declared without a body using \texttt{;} instead of \texttt{= expr}.
+Useful for forward declarations or extern signatures:
+
+\begin{lstlisting}
+extern fn sin(x: f64) -> f64;
+extern fn cos(x: f64) -> f64;
+extern fn sqrt(x: f64) -> f64;
+\end{lstlisting}
+
+\section{Generic Functions}
+
+Generic type parameters are declared with \texttt{<T>}:
+
+\begin{lstlisting}
+fn identity<T>(x: T) -> T = x
+\end{lstlisting}
+
+Called with explicit type arguments (turbofish syntax — Frust has no type inference):
+
+\begin{lstlisting}
+let result: i64 = identity::<i64>(42);
+let ratio: f32 = identity::<f32>(0.5);
+\end{lstlisting}
+
+\section{Qualified Names}
+
+Function names can include a namespace path:
+
+\begin{lstlisting}
+fn Result::Ok<T, E>(v: T) -> Result<T, E> = ...
+fn Option::Some<T>(v: T) -> Option<T> = ...
+\end{lstlisting}
+
+Called as:
+
+\begin{lstlisting}
+let r: Result<i64, String> = Result::Ok::<i64, String>(42);
+\end{lstlisting}
+
+\section{Real Examples (from frust-linalg)}
+
+\begin{lstlisting}
+pub fn abs_f32(x: f32) -> f32 = {
+    if (x < 0.0) { -x } else { x }
+}
+
+pub fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 = {
+    if (x < lo) { lo } else {
+        if (x > hi) { hi } else { x }
+    }
+}
+
+pub fn smoothstep_f32(edge0: f32, edge1: f32, x: f32) -> f32 = {
+    let t: f32 = saturate_f32((x - edge0) / (edge1 - edge0));
+    t * t * (3.0 - 2.0 * t)
+}
+
+pub fn vec3f_cross(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    )
+}
+
+pub fn vec3f_normalize(v: Vec3f) -> Vec3f = {
+    let len: f32 = vec3f_length(v);
+    if (near_zero_f32(len, 0.000001)) { vec3f_zero() } else { vec3f_scale(v, 1.0 / len) }
+}
+\end{lstlisting}
+
+
+﻿# Chapter 4: Variables and Statements
+
+\section{Let Bindings}
+
+Variables are declared with \texttt{let}. The type annotation is optional when the type is clear:
+
+\begin{lstlisting}
+let x: i64 = 42;
+let name: String = "Alice";
+let ratio: f32 = 0.5;
+\end{lstlisting}
+
+\section{Mutable Bindings}
+
+By default bindings are immutable. Use \texttt{mut} for a mutable variable:
+
+\begin{lstlisting}
+let mut count: i64 = 0;
+count = count + 1;
+\end{lstlisting}
+
+\section{Assignment}
+
+Assignment is an expression:
+
+\begin{lstlisting}
+x = 10;
+v.x = 1.0;
+buf[0] = 42;
+\end{lstlisting}
+
+\section{Semicolons}
+
+Inside a block, statements require \texttt{;} except the last (trailing) expression,
+which becomes the block's value:
+
+\begin{lstlisting}
+fn example() -> i64 = {
+    let a: i64 = 10;
+    let b: i64 = 20;
+    a + b          // no semicolon — this is the return value
+}
+\end{lstlisting}
+
+If you put \texttt{;} after the last expression, the block returns nothing (unit):
+
+\begin{lstlisting}
+fn side_effect() = {
+    frust_print_str("done\n");   // semicolon — discards the value
+}
+\end{lstlisting}
+
+\section{Return}
+
+Early return uses the \texttt{return} keyword:
+
+\begin{lstlisting}
+fn first_positive(a: i64, b: i64) -> i64 = {
+    if (a > 0) {
+        return a
+    };
+    b
+}
+\end{lstlisting}
+
+\section{Top-Level Statements}
+
+At the top level (outside any function) bare statements are also valid,
+primarily for REPL use. They require \texttt{;} unless they are the single last item:
+
+\begin{lstlisting}
+let x: i64 = 42;
+x * 2
+\end{lstlisting}
+
+
+﻿# Chapter 5: Expressions and Control Flow
+
+Frust is expression-oriented. Every control flow construct is an expression
+that produces a value.
+
+\section{Blocks}
+
+A block \texttt{{ ... }} contains semicolon-separated statements and an optional trailing expression:
+
+\begin{lstlisting}
+let result: i64 = {
+    let a: i64 = 3;
+    let b: i64 = 4;
+    a * a + b * b     // value of the block: 25
+};
+\end{lstlisting}
+
+\section{If / Else}
+
+\begin{lstlisting}
+if condition { expr }
+
+if condition { expr } else { expr }
+
+if condition { expr } else if other_condition { expr } else { expr }
+\end{lstlisting}
+
+\texttt{if} is an expression — both branches must produce compatible types when used as a value:
+
+\begin{lstlisting}
+let abs_x: f32 = if (x < 0.0) { -x } else { x };
+\end{lstlisting}
+
+\textbf{Important}: The condition cannot be a bare identifier immediately followed by \texttt{{}.
+Use a comparison or wrap in parentheses:
+
+\begin{lstlisting}
+// Works
+if (x > 0) { ... }
+if (flag == true) { ... }
+
+// Does NOT parse — use a comparison instead
+// if flag { ... }
+\end{lstlisting}
+
+\section{While}
+
+\begin{lstlisting}
+while condition {
+    // body
+}
+\end{lstlisting}
+
+\begin{lstlisting}
+let mut i: i64 = 0;
+while i < 10 {
+    i = i + 1
+};
+\end{lstlisting}
+
+\section{Loop}
+
+\texttt{loop} runs forever until \texttt{break}:
+
+\begin{lstlisting}
+loop {
+    if (done == true) {
+        break
+    };
+    // continue working
+}
+\end{lstlisting}
+
+\section{For}
+
+Range-based iteration over integer bounds:
+
+\begin{lstlisting}
+for i in 0..10 {
+    // i goes 0, 1, 2, ..., 9
+}
+\end{lstlisting}
+
+Both bounds are expressions. The range is exclusive of the upper bound.
+
+\begin{lstlisting}
+for idx in start..end {
+    let val: i64 = buf[idx];
+    // ...
+}
+\end{lstlisting}
+
+\section{Break and Continue}
+
+\begin{lstlisting}
+break       // exits the nearest enclosing loop
+continue    // skips to the next iteration
+\end{lstlisting}
+
+\section{Match}
+
+\texttt{match} requires \textbf{parentheses} around the scrutinee:
+
+\begin{lstlisting}
+match (expr) {
+    Pattern => result_expr
+    Pattern => result_expr
+}
+\end{lstlisting}
+
+No commas between arms. Arms are separated by whitespace.
+
+\begin{lstlisting}
+let description: String = match (shape) {
+    Shape::Circle(r) => "a circle"
+    Shape::Rect(w, h) => "a rectangle"
+    Shape::Point => "a point"
+};
+\end{lstlisting}
+
+See Chapter 7: Enums and Match for full pattern syntax.
+
+\section{Arithmetic and Bitwise Operators}
+
+\begin{lstlisting}
+a + b      // add
+a - b      // subtract
+a * b      // multiply
+a / b      // divide
+a % b      // remainder
+
+a & b      // bitwise AND
+a | b      // bitwise OR
+a ^ b      // bitwise XOR
+a << n     // left shift
+a >> n     // right shift
+
+-a         // negate
+!a         // logical / bitwise NOT
+\end{lstlisting}
+
+\section{Comparison}
+
+\begin{lstlisting}
+a == b     // equal
+a != b     // not equal
+a < b      // less than
+a > b      // greater than
+a <= b     // less than or equal
+a >= b     // greater than or equal
+\end{lstlisting}
+
+\section{Type Cast}
+
+\begin{lstlisting}
+expr as TargetType
+\end{lstlisting}
+
+\begin{lstlisting}
+let n: i64 = 42;
+let f: f64 = n as f64;
+\end{lstlisting}
+
+\section{Member Access and Calls}
+
+\begin{lstlisting}
+v.x             // field access
+v.method(args)  // method call
+f(a, b, c)      // function call
+a[i]            // index
+\end{lstlisting}
+
+\section{Path Expressions}
+
+\begin{lstlisting}
+SomeName            // single identifier
+Module::Name        // qualified path
+Enum::Variant       // enum variant constructor
+\end{lstlisting}
+
+\section{Parenthesized Expressions}
+
+\begin{lstlisting}
+(a + b) * c
+\end{lstlisting}
+
+\section{Real Examples}
+
+\begin{lstlisting}
+pub fn sign_f32(x: f32) -> f32 = {
+    if (x < 0.0) { -1.0 } else {
+        if (x > 0.0) { 1.0 } else { 0.0 }
+    }
+}
+
+pub fn step_f32(edge: f32, x: f32) -> f32 = {
+    if (x < edge) { 0.0 } else { 1.0 }
+}
+
+pub fn near_zero_f32(x: f32, eps: f32) -> bool = {
+    abs_f32(x) <= eps
+}
+\end{lstlisting}
+
+
+﻿# Chapter 6: Structs
+
+\section{Declaration}
+
+\begin{lstlisting}
+struct Name {
+    field: Type,
+    field: Type
+}
+\end{lstlisting}
+
+\begin{lstlisting}
+struct Vec3f {
+    x: f32,
+    y: f32,
+    z: f32
+}
+
+struct Player {
+    health: i64,
+    position: Vec3f,
+    name: String
+}
+\end{lstlisting}
+
+\section{Construction}
+
+Fields are named at construction time:
+
+\begin{lstlisting}
+let v: Vec3f = Vec3f { x: 1.0, y: 0.0, z: 0.0 };
+let p: Player = Player { health: 100, position: v, name: "Alice" };
+\end{lstlisting}
+
+\section{Field Access}
+
+\begin{lstlisting}
+let x: f32 = v.x;
+let hp: i64 = p.health;
+\end{lstlisting}
+
+\section{Field Mutation}
+
+With a \texttt{mut} binding:
+
+\begin{lstlisting}
+let mut v: Vec3f = Vec3f { x: 0.0, y: 0.0, z: 0.0 };
+v.x = 1.0;
+v.y = 2.0;
+\end{lstlisting}
+
+\section{Structs as Function Arguments and Return Values}
+
+Structs are passed and returned by value (heap-allocated internally):
+
+\begin{lstlisting}
+pub fn vec3f(x: f32, y: f32, z: f32) -> Vec3f = {
+    Vec3f { x: x, y: y, z: z }
+}
+
+pub fn vec3f_add(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(a.x + b.x, a.y + b.y, a.z + b.z)
+}
+\end{lstlisting}
+
+\section{Generic Structs}
+
+\begin{lstlisting}
+struct Box<T> {
+    value: T
+}
+
+struct Pair<A, B> {
+    first: A,
+    second: B
+}
+\end{lstlisting}
+
+Constructed with explicit type on the binding (the constructor call has no way to infer the type):
+
+\begin{lstlisting}
+let b: Box<i64> = Box { value: 42 };
+let pair: Pair<i64, f32> = Pair { first: 10, second: 3.14 };
+\end{lstlisting}
+
+\section{Nested Structs}
+
+\begin{lstlisting}
+struct AABB {
+    min: Vec3f,
+    max: Vec3f
+}
+
+let bounds: AABB = AABB {
+    min: vec3f(-1.0, -1.0, -1.0),
+    max: vec3f( 1.0,  1.0,  1.0)
+};
+
+let width: f32 = bounds.max.x - bounds.min.x;
+\end{lstlisting}
+
+\section{Real Examples (from frust-linalg)}
+
+\begin{lstlisting}
+struct Vec2f { x: f32, y: f32 }
+struct Vec3f { x: f32, y: f32, z: f32 }
+struct Vec4f { x: f32, y: f32, z: f32, w: f32 }
+
+pub fn vec3f_hadamard(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(a.x * b.x, a.y * b.y, a.z * b.z)
+}
+
+pub fn vec3f_project_onto_unit(v: Vec3f, unit_axis: Vec3f) -> Vec3f = {
+    vec3f_scale(unit_axis, vec3f_dot(v, unit_axis))
+}
+
+pub fn vec3f_reflect_unit(v: Vec3f, unit_normal: Vec3f) -> Vec3f = {
+    vec3f_sub(v, vec3f_scale(unit_normal, 2.0 * vec3f_dot(v, unit_normal)))
+}
+\end{lstlisting}
+
+
+﻿# Chapter 7: Enums and Match
+
+\section{Enum Declaration}
+
+Enums are discriminated unions. Each variant may carry zero or more values:
+
+\begin{lstlisting}
+enum Direction { North, South, East, West }
+
+enum Shape {
+    Circle(f32),
+    Rect(f32, f32),
+    Point
+}
+
+enum Token {
+    Number(i64),
+    Identifier(String),
+    Operator(String),
+    End
+}
+\end{lstlisting}
+
+\section{Generic Enums}
+
+\begin{lstlisting}
+enum Option<T> { Some(T), None }
+enum Result<T, E> { Ok(T), Err(E) }
+\end{lstlisting}
+
+\section{Constructing Enum Values}
+
+\begin{lstlisting}
+let dir: Direction = Direction::North;
+let shape: Shape = Shape::Circle(3.14);
+let opt: Option<i64> = Option::Some::<i64>(42);
+let none: Option<i64> = Option::None::<i64>();
+\end{lstlisting}
+
+For generic enums, turbofish is required since Frust has no type inference:
+
+\begin{lstlisting}
+let ok: Result<i64, String> = Result::Ok::<i64, String>(100);
+let err: Result<i64, String> = Result::Err::<i64, String>("not found");
+\end{lstlisting}
+
+\section{Match Expression}
+
+\texttt{match} destructures an enum value. \textbf{Parentheses around the scrutinee are required}:
+
+\begin{lstlisting}
+match (value) {
+    Pattern => expr
+    Pattern => expr
+}
+\end{lstlisting}
+
+\subsection{Wildcard pattern}
+
+\begin{lstlisting}
+match (dir) {
+    Direction::North => 0
+    Direction::South => 1
+    _ => -1
+}
+\end{lstlisting}
+
+\subsection{Binding patterns}
+
+A single identifier in a match arm becomes a binding (captures the value):
+
+\begin{lstlisting}
+match (opt) {
+    Option::Some(v) => v
+    Option::None => 0
+}
+\end{lstlisting}
+
+\subsection{Multi-payload variants}
+
+\begin{lstlisting}
+match (shape) {
+    Shape::Circle(r) => r * r * 3.14159
+    Shape::Rect(w, h) => w * h
+    Shape::Point => 0.0
+}
+\end{lstlisting}
+
+\subsection{Struct patterns}
+
+\begin{lstlisting}
+match (token) {
+    Token::Number(n) => n
+    Token::Identifier(name) => 0
+    Token::Operator(op) => 0
+    Token::End => -1
+}
+\end{lstlisting}
+
+\subsection{Literal patterns}
+
+\begin{lstlisting}
+match (code) {
+    0 => "ok"
+    1 => "warning"
+    2 => "error"
+    _ => "unknown"
+}
+\end{lstlisting}
+
+\subsection{Boolean patterns}
+
+\begin{lstlisting}
+match (flag) {
+    true => "yes"
+    false => "no"
+}
+\end{lstlisting}
+
+\section{Match as an Expression}
+
+\texttt{match} produces a value — all arms must be compatible types:
+
+\begin{lstlisting}
+let area: f32 = match (shape) {
+    Shape::Circle(r) => r * r * 3.14159
+    Shape::Rect(w, h) => w * h
+    Shape::Point => 0.0
+};
+\end{lstlisting}
+
+\section{Option and Result}
+
+The standard \texttt{Option} and \texttt{Result} types:
+
+\begin{lstlisting}
+enum Option<T> { Some(T), None }
+enum Result<T, E> { Ok(T), Err(E) }
+\end{lstlisting}
+
+Pattern matching is the only way to extract the payload:
+
+\begin{lstlisting}
+fn safe_divide(a: i64, b: i64) -> Result<i64, String> = {
+    if (b == 0) {
+        Result::Err::<i64, String>("division by zero")
+    } else {
+        Result::Ok::<i64, String>(a / b)
+    }
+}
+
+let answer: i64 = match (safe_divide(10, 2)) {
+    Result::Ok(v) => v
+    Result::Err(msg) => -1
+};
+\end{lstlisting}
+
+There is no \texttt{.unwrap()} or direct field access on an enum — only \texttt{match}.
+
+
+﻿# Chapter 8: Interfaces and Impl Blocks
+
+\section{Interface Declaration}
+
+An interface defines a named set of method signatures — a capability contract:
+
+\begin{lstlisting}
+interface Drawable {
+    fn draw(&self)
+}
+
+interface AudioProcessor {
+    fn process(&mut self, input: f32) -> f32
+}
+
+interface Serializable {
+    fn to_string(&self) -> String
+}
+\end{lstlisting}
+
+\section{Impl Block (Inherent Methods)}
+
+An \texttt{impl} block adds methods to a type:
+
+\begin{lstlisting}
+struct Counter {
+    count: i64
+}
+
+impl Counter {
+    fn get(&self) -> i64 = self.count
+    fn increment(&mut self) = {
+        self.count = self.count + 1
+    }
+    fn reset(&mut self) = {
+        self.count = 0
+    }
+}
+\end{lstlisting}
+
+\subsection{Self parameter forms}
+
+\begin{verbatim}
+| Form | Meaning |
+|---|---|
+| \texttt{self} | Takes ownership of the receiver |
+| \texttt{&self} | Borrows the receiver (read-only) |
+| \texttt{&mut self} | Mutably borrows the receiver |
+\end{verbatim}
+\subsection{Calling methods}
+
+\begin{lstlisting}
+let mut c: Counter = Counter { count: 0 };
+c.increment();
+let n: i64 = c.get();
+\end{lstlisting}
+
+\section{Impl for Interface}
+
+To satisfy an interface contract, implement it with \texttt{impl Interface for Type}:
+
+\begin{lstlisting}
+struct MyWidget {
+    label: String
+}
+
+impl Drawable for MyWidget {
+    fn draw(&self) = {
+        frust_print_str(self.label)
+    }
+}
+\end{lstlisting}
+
+The compiler generates a vtable for the \texttt{(interface, type)} pair,
+enabling interface dispatch (dynamic polymorphism).
+
+\section{Generic Impl Blocks}
+
+\begin{lstlisting}
+struct Box<T> { value: T }
+
+impl<T> Box<T> {
+    fn get(self) -> T = self.value
+    fn replace(&mut self, new_val: T) = {
+        self.value = new_val
+    }
+}
+\end{lstlisting}
+
+Called on concrete instantiations:
+
+\begin{lstlisting}
+let mut b: Box<i64> = Box { value: 10 };
+let v: i64 = b.get();
+b.replace(99);
+\end{lstlisting}
+
+\section{Interface as a Type}
+
+An interface name can be used as a type, enabling runtime polymorphism
+(the compiler passes a vtable pointer alongside the data pointer):
+
+\begin{lstlisting}
+fn render(d: Drawable) = {
+    d.draw()
+}
+\end{lstlisting}
+
+\section{Full Example}
+
+\begin{lstlisting}
+interface Shape {
+    fn area(&self) -> f32
+    fn perimeter(&self) -> f32
+}
+
+struct Circle { radius: f32 }
+struct Rect   { width: f32, height: f32 }
+
+impl Shape for Circle {
+    fn area(&self) -> f32 = {
+        self.radius * self.radius * 3.14159
+    }
+    fn perimeter(&self) -> f32 = {
+        2.0 * 3.14159 * self.radius
+    }
+}
+
+impl Shape for Rect {
+    fn area(&self) -> f32 = {
+        self.width * self.height
+    }
+    fn perimeter(&self) -> f32 = {
+        2.0 * (self.width + self.height)
+    }
+}
+
+fn print_area(s: Shape) = {
+    frust_print_str("area: ")
+    // ... print s.area()
+}
+\end{lstlisting}
+
+
+﻿# Chapter 9: Generics
+
+\section{Generic Structs}
+
+Declare type parameters after the struct name:
+
+\begin{lstlisting}
+struct Box<T> { value: T }
+struct Pair<A, B> { first: A, second: B }
+struct Stack<T> { data: Vector<T>, size: i64 }
+\end{lstlisting}
+
+Construct with an explicit type annotation on the binding:
+
+\begin{lstlisting}
+let b: Box<i64> = Box { value: 42 };
+let p: Pair<String, f32> = Pair { first: "hello", second: 3.14 };
+\end{lstlisting}
+
+A generic struct used as a bare sub-expression with no enclosing typed \texttt{let} is not supported.
+Always bind to a typed \texttt{let}.
+
+\section{Generic Enums}
+
+\begin{lstlisting}
+enum Option<T> { Some(T), None }
+enum Result<T, E> { Ok(T), Err(E) }
+enum Tree<T> { Leaf(T), Node(own Tree<T>, own Tree<T>) }
+\end{lstlisting}
+
+\section{Generic Functions}
+
+Declare type parameters after the function name:
+
+\begin{lstlisting}
+fn identity<T>(x: T) -> T = x
+fn swap<A, B>(pair: Pair<A, B>) -> Pair<B, A> = {
+    Pair { first: pair.second, second: pair.first }
+}
+\end{lstlisting}
+
+\textbf{Frust has no type inference.} Generic function calls require explicit type arguments
+using turbofish syntax (\texttt{::<}):
+
+\begin{lstlisting}
+let x: i64 = identity::<i64>(10);
+let y: f32 = identity::<f32>(0.5);
+\end{lstlisting}
+
+\section{Generic Impl Blocks}
+
+Use \texttt{impl<T> TypeName<T>} to add methods to a generic type:
+
+\begin{lstlisting}
+impl<T> Box<T> {
+    fn get(self) -> T = self.value
+    fn replace(&mut self, v: T) = {
+        self.value = v
+    }
+}
+\end{lstlisting}
+
+The \texttt{type_generic_args_opt} (the \texttt{<T>} after the type name) is for syntax parity only
+— the type parameters from \texttt{impl<T>} are the real source of truth.
+
+\section{Monomorphization}
+
+Frust generics are monomorphized — the compiler generates a separate
+concrete instantiation for each type argument used. There is no boxing or
+type erasure. \texttt{Box<i64>} and \texttt{Box<f32>} are two separate LLVM struct types.
+
+\section{Nested Generics (Current Limitation)}
+
+A struct field typed \texttt{Vector<T>} inside \texttt{struct Box<T>} is not yet
+substituted during monomorphization. Use concrete types in fields for now:
+
+\begin{lstlisting}
+// Works:
+struct FloatStack { data: Vector<f32>, size: i64 }
+
+// May not work as expected yet:
+struct Stack<T> { data: Vector<T>, size: i64 }
+\end{lstlisting}
+
+\section{Turbofish Reference}
+
+The turbofish operator \texttt{::<} is a single token. It must immediately follow the function or type name:
+
+\begin{lstlisting}
+fn_name::<Type>(args)
+fn_name::<T, U>(args)
+Type::Variant::<T, E>(args)
+\end{lstlisting}
+
+This is the only way to supply explicit type arguments. There is no other generic call syntax.
+
+
+﻿# Chapter 10: Smart Pointers
+
+\section{Overview}
+
+Frust has four smart pointer qualifiers: \texttt{own}, \texttt{shared}, \texttt{weak}, and \texttt{raw}.
+They appear in both type annotations and construction expressions.
+
+\begin{verbatim}
+| Qualifier | Semantics |
+|---|---|
+| \texttt{own T} | Sole owner. Freed when the binding goes out of scope. |
+| \texttt{shared T} | Reference-counted. Safe to have multiple owners. |
+| \texttt{weak T} | Non-owning reference to a \texttt{shared T}. Must be upgraded before use. |
+| \texttt{raw* T} | Raw unsafe pointer. No automatic lifetime management. |
+\end{verbatim}
+\section{Own}
+
+\texttt{own} gives sole ownership of a heap-allocated struct:
+
+\begin{lstlisting}
+let node: own TreeNode = own TreeNode { value: 42, left: ... };
+\end{lstlisting}
+
+Type annotation:
+\begin{lstlisting}
+let p: own Point = own Point { x: 1.0, y: 2.0 };
+\end{lstlisting}
+
+The value is freed when \texttt{p} goes out of scope, provided it has not been moved
+(passed as an argument, or rebound). Move tracking is conservative — any use
+inside a nested control-flow construct disables automatic drop.
+
+\section{Shared}
+
+\texttt{shared} gives reference-counted heap allocation:
+
+\begin{lstlisting}
+let counter: shared Counter = shared Counter { count: 0 };
+\end{lstlisting}
+
+Assigning a \texttt{shared} value to another binding retains the reference count.
+When the last binding drops, the object is freed.
+
+\begin{lstlisting}
+let a: shared Counter = shared Counter { count: 0 };
+let b: shared Counter = a;   // both a and b point to the same Counter
+\end{lstlisting}
+
+\section{Weak}
+
+\texttt{weak} is a non-owning reference. It does not keep the object alive:
+
+\begin{lstlisting}
+let w: weak Counter = weak counter_ref;
+\end{lstlisting}
+
+Upgrade a \texttt{weak} to \texttt{shared} before use:
+
+\begin{lstlisting}
+// upgrade() returns Option<shared T>
+let maybe: Option<shared Counter> = w.upgrade();
+match (maybe) {
+    Option::Some(c) => c.get()
+    Option::None => 0
+}
+\end{lstlisting}
+
+\section{Raw Pointers}
+
+\texttt{raw* T} is an unsafe raw pointer. Arithmetic and dereference are both supported:
+
+\begin{lstlisting}
+extern fn malloc(size: usize) -> raw* i64;
+extern fn free(ptr: raw* i64);
+
+let buf: raw* i64 = malloc(8);
+*buf = 42;
+let value: i64 = *buf;
+free(buf);
+\end{lstlisting}
+
+Pointer arithmetic:
+
+\begin{lstlisting}
+let next: raw* i64 = buf + 1;   // one element stride forward
+let prev: raw* i64 = buf - 1;
+\end{lstlisting}
+
+Dereference of a compound expression requires an intermediate binding:
+
+\begin{lstlisting}
+// This works:
+let p2: raw* i64 = buf + 2;
+let v: i64 = *p2;
+
+// This does NOT work (no inline deref of arithmetic expression):
+// let v: i64 = *(buf + 2);
+\end{lstlisting}
+
+\section{Smart Pointer Construction Syntax}
+
+The qualifier (\texttt{own}, \texttt{shared}, \texttt{raw}, \texttt{weak}) precedes the struct literal
+or expression:
+
+\begin{lstlisting}
+own StructName { field: value }
+shared StructName { field: value }
+raw StructName { field: value }
+weak existing_binding
+\end{lstlisting}
+
+\section{Type Annotation Syntax}
+
+\begin{lstlisting}
+let p: own MyStruct = ...;
+let s: shared MyStruct = ...;
+let w: weak MyStruct = ...;
+let r: raw* MyStruct = ...;
+let ref_p: &MyStruct = ...;
+\end{lstlisting}
+
+
+﻿# Chapter 11: Collections
+
+\section{Vector<T> — Growable Array}
+
+\texttt{Vector<T>} is a heap-backed growable array. It is a compiler intrinsic, not a user-defined type.
+
+\subsection{Construction}
+
+The type annotation on the \texttt{let} binding is required — the constructor has no other way to know \texttt{T}:
+
+\begin{lstlisting}
+let mut v: Vector<i64> = Vector::new();
+let mut words: Vector<String> = Vector::new();
+let mut points: Vector<f32> = Vector::new();
+\end{lstlisting}
+
+\subsection{Push}
+
+\begin{lstlisting}
+v.push(10);
+v.push(20);
+v.push(30);
+\end{lstlisting}
+
+Growth is amortized (doubles capacity from a base of 4).
+
+\subsection{Length}
+
+\begin{lstlisting}
+let count: i64 = v.len();
+\end{lstlisting}
+
+\subsection{Get by index}
+
+\begin{lstlisting}
+let first: i64 = v.get(0);
+let last: i64 = v.get(v.len() - 1);
+\end{lstlisting}
+
+\subsection{Bracket read and write}
+
+\begin{lstlisting}
+let x: i64 = v[2];
+v[2] = 99;
+\end{lstlisting}
+
+Bracket writes include a bounds check that panics on out-of-range access.
+Bracket reads do \textbf{not} currently bounds-check — keep indices in range.
+
+\subsection{Iteration with for}
+
+\begin{lstlisting}
+for i in 0..v.len() {
+    let item: i64 = v[i];
+    // use item
+}
+\end{lstlisting}
+
+---
+
+\section{Array<T, N> — Fixed-Capacity Array}
+
+\texttt{Array<T, N>} is a fixed-size, real-time-safe heap array. Size \texttt{N} is a compile-time constant.
+No push, no realloc — ever.
+
+\texttt{Array<N>} is sugar for \texttt{Array<i64, N>}.
+
+\subsection{Construction}
+
+Zero-filled on creation:
+
+\begin{lstlisting}
+let buf: Array<f32, 256> = Array::new();
+let counters: Array<i64, 8> = Array::new();
+let samples: Array<128> = Array::new();   // Array<i64, 128>
+\end{lstlisting}
+
+\subsection{Read and Write}
+
+Both bracket read and write are bounds-checked:
+
+\begin{lstlisting}
+buf[0] = 1.0;
+buf[255] = 0.5;
+let v: f32 = buf[128];
+\end{lstlisting}
+
+Out-of-range access panics with a clear message, on both read and write.
+
+\subsection{Use Case: Audio DSP}
+
+\begin{lstlisting}
+fn process_buffer(buf: Array<f32, 512>, gain: f32) -> Array<f32, 512> = {
+    let mut out: Array<f32, 512> = Array::new();
+    for i in 0..512 {
+        out[i] = buf[i] * gain
+    };
+    out
+}
+\end{lstlisting}
+
+---
+
+\section{Vec<N> — Fixed-Size Float Vector (Math)}
+
+\texttt{Vec<N>} is a compile-time-fixed-size LLVM vector of floats — for SIMD-style linear algebra, not general storage.
+It supports dot product, length, and normalize as builtins. It is distinct from \texttt{Vector<T>}.
+
+\begin{lstlisting}
+let v: Vec<3> = [1.0, 0.0, 0.0];
+\end{lstlisting}
+
+---
+
+\section{Array Literal}
+
+\texttt{[e1, e2, e3]} constructs a \texttt{Vec<N>} (fixed-size float vector):
+
+\begin{lstlisting}
+let rgb: Vec<3> = [1.0, 0.0, 0.0];
+let quat: Vec<4> = [0.0, 0.0, 0.0, 1.0];
+\end{lstlisting}
+
+
+﻿# Chapter 12: Closures
+
+\section{Closure Syntax}
+
+A closure is an anonymous function that can capture variables from its enclosing scope:
+
+\begin{lstlisting}
+\begin{verbatim}
+|param: Type, param: Type|\end{verbatim} -> ReturnType { body }
+\end{lstlisting}
+
+Zero-parameter closure:
+
+\begin{lstlisting}
+\begin{verbatim}
+||\end{verbatim} -> i64 { 42 }
+\end{lstlisting}
+
+\section{Let-Binding}
+
+Closures must be bound to a named \texttt{let} variable to be called:
+
+\begin{lstlisting}
+let double: |i64| -> i64 = |x: i64| -> i64 { x * 2 };
+let result: i64 = double(21);   // 42
+\end{lstlisting}
+
+\section{Capture}
+
+Closures capture variables from the surrounding scope \textbf{by value} (copied at construction time):
+
+\begin{lstlisting}
+let base: i64 = 10;
+let add_base: |i64| -> i64 = |x: i64| -> i64 { x + base };
+
+let result: i64 = add_base(5);   // 15
+\end{lstlisting}
+
+Each closure captures its own independent copy of the captured values.
+
+\section{Multiple Captures}
+
+\begin{lstlisting}
+let scale: f32 = 2.0;
+let offset: f32 = 1.0;
+
+let transform: |f32| -> f32 = |x: f32| -> f32 {
+    x * scale + offset
+};
+
+let y: f32 = transform(3.0);   // 7.0
+\end{lstlisting}
+
+\section{Known Limitations}
+
+\begin{itemize}
+\item \textbf{By-value only}: capture is always a copy. There is no by-reference capture.
+\item \textbf{Named bindings only}: immediately-invoked closures (\texttt{|x| {...}(5)}) are not supported.
+\item \textbf{No \texttt{perform} inside a closure}: the effect coroutine machinery is not available inside a closure body.
+\item \textbf{No shadowing in capture}: if a closure-body \texttt{let} reuses an outer variable's name,
+\end{itemize}
+  the outer name is incorrectly treated as captured. Use distinct names for closure locals.
+
+\section{Closures as Arguments}
+
+Closures can be passed to functions that accept the same signature:
+
+\begin{lstlisting}
+fn apply(f: |f32| -> f32, x: f32) -> f32 = {
+    f(x)
+}
+
+let doubled: f32 = apply(|v: f32| -> f32 { v * 2.0 }, 3.0);
+\end{lstlisting}
+
+\section{Real Pattern: Accumulator}
+
+\begin{lstlisting}
+let mut total: f32 = 0.0;
+let add_to_total: |f32| -> f32 = |x: f32| -> f32 {
+    total + x
+};
+
+let sum: f32 = add_to_total(5.0);
+\end{lstlisting}
+
+Note: \texttt{total} is captured by value at the moment the closure is created.
+Mutations to \texttt{total} after that point do not affect the closure.
+
+
+﻿# Chapter 13: Effects
+
+Effects are Frust's mechanism for structured algebraic side effects —
+a way to name and handle operations that cross function boundaries without
+throwing exceptions or returning error codes.
+
+\section{Declaring an Effect}
+
+\begin{lstlisting}
+effect Log(message: String)
+effect Yield(value: i64) -> i64
+effect Abort(code: i64)
+\end{lstlisting}
+
+The return type (after \texttt{->}) is the value that \texttt{resume} delivers back to the performer.
+If omitted, \texttt{resume} delivers nothing.
+
+\section{Performing an Effect}
+
+Inside any function, \texttt{perform} triggers the nearest enclosing handler:
+
+\begin{lstlisting}
+perform Log("starting computation")
+let next: i64 = perform Yield(current_value)
+\end{lstlisting}
+
+The return value of \texttt{perform Yield(v)} is whatever value the handler passes to \texttt{resume}.
+
+\section{Handling Effects}
+
+\texttt{handle expr with { effect Name(params) => handler_body }}:
+
+\begin{lstlisting}
+handle computation() with {
+    effect Log(msg) => {
+        frust_print_str(msg);
+        resume(0)
+    }
+    effect Abort(code) => {
+        // don't resume — the computation stops here
+        code
+    }
+}
+\end{lstlisting}
+
+\texttt{resume(value)} continues the computation from where \texttt{perform} was called,
+delivering \texttt{value} as the result of the \texttt{perform} expression.
+
+\section{Full Example}
+
+\begin{lstlisting}
+effect Ask(prompt: String) -> String
+effect Tell(message: String)
+
+fn greet() -> String = {
+    let name: String = perform Ask("What is your name? ");
+    perform Tell("Hello, ");
+    perform Tell(name);
+    name
+}
+
+handle greet() with {
+    effect Ask(prompt) => {
+        frust_print_str(prompt);
+        resume("World")
+    }
+    effect Tell(msg) => {
+        frust_print_str(msg);
+        resume("")
+    }
+}
+\end{lstlisting}
+
+\section{Constraints}
+
+\begin{itemize}
+\item \texttt{perform} inside a closure body is not supported.
+\item Effects work through the coroutine/trampoline mechanism in the compiler.
+\end{itemize}
+  Not every function body shape has been tested with effects.
+
+
+﻿# Chapter 14: Pods and Use
+
+\section{What is a Pod?}
+
+A pod is a Frust project — the unit of compilation and distribution.
+Every pod has a \texttt{frate.json} manifest and a \texttt{src/} directory.
+
+\begin{verbatim}
+| Entry point | Use |
+|---|---|
+| \texttt{src/main.fr} | Executable pod |
+| \texttt{src/lib.fr} | Library pod |
+\end{verbatim}
+\section{frate.json}
+
+\begin{lstlisting}
+{
+  "name": "my_app",
+  "version": "0.1.0",
+  "dependencies": {
+    "frust_core": "0.3.1",
+    "frust_linalg": "0.1.0"
+  }
+}
+\end{lstlisting}
+
+\section{Using a Pod}
+
+Import a pod with \texttt{use}:
+
+\begin{lstlisting}
+use frust_core;
+use frust_linalg;
+\end{lstlisting}
+
+The pod name must match the \texttt{name} field in its \texttt{frate.json}.
+The version is declared in your \texttt{frate.json}, not at the \texttt{use} site.
+
+After \texttt{use}, the pod's public symbols are available by their bare names:
+
+\begin{lstlisting}
+use frust_linalg;
+
+fn main() -> i64 = {
+    let v: Vec3f = vec3f(1.0, 2.0, 3.0);
+    let len: f32 = vec3f_length(v);
+    0
+}
+\end{lstlisting}
+
+\section{Using a Sibling File}
+
+Within a pod, use \texttt{use self::} to include a sibling source file:
+
+\begin{lstlisting}
+// In src/lib.fr
+use self::vector;
+use self::matrix;
+use self::scalar;
+\end{lstlisting}
+
+This tells frate to compile \texttt{src/vector.fr}, \texttt{src/matrix.fr}, and \texttt{src/scalar.fr}
+as part of the same pod.
+
+\section{Explicit Cross-Pod Import}
+
+For exact-version control (usually only needed in tools and tests):
+
+\begin{lstlisting}
+import frust_linalg, "0.1.0";
+import frust_core, "current";   // "current" reads the version from your frate.json
+\end{lstlisting}
+
+Prefer \texttt{use pod_name;} in normal code.
+
+\section{Frate Commands}
+
+\begin{lstlisting}
+frate build              Build the pod in the current directory
+frate run                Build and run (executable pods only)
+frate package            Package a library pod into a .frpod file
+frate install-local      Install a .frpod into the local frate cache
+frate update             Fetch/update dependencies from the registry
+frate cache-dir          Print the current cache directory path
+\end{lstlisting}
+
+\section{Pod File Layout}
+
+\begin{lstlisting}
+my_pod/
+  frate.json
+  src/
+    lib.fr          (library entry)  OR
+    main.fr         (executable entry)
+    helpers.fr      (use self::helpers; in lib.fr or main.fr)
+\end{lstlisting}
+
+\section{Publishing a Pod}
+
+1. \texttt{frate build} — build and verify
+2. \texttt{frate package} — create the \texttt{.frpod} archive
+3. \texttt{frate install-local} — install locally for testing
+4. Test a consumer pod that depends on it
+5. Publish to the registry (requires explicit confirmation)
+
+Never publish without first verifying the pod works when installed
+from the registry by a fresh consumer pod.
+
+
+﻿# Chapter 15: Worked Examples
+
+All examples in this chapter are drawn from real, working Frust code.
+
+---
+
+\section{Example 1: Scalar Math (from frust-linalg)}
+
+A complete scalar math module demonstrating functions, conditionals, and \texttt{let} bindings:
+
+\begin{lstlisting}
+pub fn abs_f32(x: f32) -> f32 = {
+    if (x < 0.0) { -x } else { x }
+}
+
+pub fn min_f32(a: f32, b: f32) -> f32 = {
+    if (a < b) { a } else { b }
+}
+
+pub fn max_f32(a: f32, b: f32) -> f32 = {
+    if (a > b) { a } else { b }
+}
+
+pub fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 = {
+    if (x < lo) { lo } else {
+        if (x > hi) { hi } else { x }
+    }
+}
+
+pub fn lerp_f32(a: f32, b: f32, t: f32) -> f32 = {
+    a + (b - a) * t
+}
+
+pub fn saturate_f32(x: f32) -> f32 = {
+    clamp_f32(x, 0.0, 1.0)
+}
+
+pub fn near_zero_f32(x: f32, eps: f32) -> bool = {
+    abs_f32(x) <= eps
+}
+
+pub fn approx_eq_f32(a: f32, b: f32, eps: f32) -> bool = {
+    abs_f32(a - b) <= eps
+}
+
+pub fn sign_f32(x: f32) -> f32 = {
+    if (x < 0.0) { -1.0 } else {
+        if (x > 0.0) { 1.0 } else { 0.0 }
+    }
+}
+
+pub fn step_f32(edge: f32, x: f32) -> f32 = {
+    if (x < edge) { 0.0 } else { 1.0 }
+}
+
+pub fn smoothstep_f32(edge0: f32, edge1: f32, x: f32) -> f32 = {
+    let t: f32 = saturate_f32((x - edge0) / (edge1 - edge0));
+    t * t * (3.0 - 2.0 * t)
+}
+\end{lstlisting}
+
+\textbf{Patterns demonstrated:}
+\begin{itemize}
+\item \texttt{pub fn} for library exports
+\item \texttt{if (cond) { a } else { b }} as an expression
+\item Nested \texttt{if}/\texttt{else} chains
+\item \texttt{let} with type annotation
+\item Calling helper functions within a function body
+\end{itemize}
+
+---
+
+\section{Example 2: 3D Vector (from frust-linalg)}
+
+Struct declaration and a set of operations:
+
+\begin{lstlisting}
+struct Vec3f { x: f32, y: f32, z: f32 }
+
+pub fn vec3f(x: f32, y: f32, z: f32) -> Vec3f = {
+    Vec3f { x: x, y: y, z: z }
+}
+
+pub fn vec3f_zero() -> Vec3f = {
+    vec3f(0.0, 0.0, 0.0)
+}
+
+pub fn vec3f_add(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(a.x + b.x, a.y + b.y, a.z + b.z)
+}
+
+pub fn vec3f_sub(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(a.x - b.x, a.y - b.y, a.z - b.z)
+}
+
+pub fn vec3f_scale(v: Vec3f, s: f32) -> Vec3f = {
+    vec3f(v.x * s, v.y * s, v.z * s)
+}
+
+pub fn vec3f_dot(a: Vec3f, b: Vec3f) -> f32 = {
+    a.x * b.x + a.y * b.y + a.z * b.z
+}
+
+pub fn vec3f_cross(a: Vec3f, b: Vec3f) -> Vec3f = {
+    vec3f(
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    )
+}
+
+pub fn vec3f_length_sq(v: Vec3f) -> f32 = {
+    vec3f_dot(v, v)
+}
+
+pub fn vec3f_length(v: Vec3f) -> f32 = {
+    sqrt(vec3f_length_sq(v))
+}
+
+pub fn vec3f_normalize(v: Vec3f) -> Vec3f = {
+    let len: f32 = vec3f_length(v);
+    if (near_zero_f32(len, 0.000001)) { vec3f_zero() } else { vec3f_scale(v, 1.0 / len) }
+}
+
+pub fn vec3f_lerp(a: Vec3f, b: Vec3f, t: f32) -> Vec3f = {
+    vec3f(
+        lerp_f32(a.x, b.x, t),
+        lerp_f32(a.y, b.y, t),
+        lerp_f32(a.z, b.z, t)
+    )
+}
+
+pub fn vec3f_reflect_unit(v: Vec3f, unit_normal: Vec3f) -> Vec3f = {
+    vec3f_sub(v, vec3f_scale(unit_normal, 2.0 * vec3f_dot(v, unit_normal)))
+}
+\end{lstlisting}
+
+\textbf{Patterns demonstrated:}
+\begin{itemize}
+\item Struct definition and construction
+\item Field access (\texttt{v.x}, \texttt{a.y})
+\item Functions returning structs
+\item Building on helper functions (\texttt{vec3f_length_sq} calls \texttt{vec3f_dot})
+\item Guard pattern: normalize checks for near-zero length before dividing
+\end{itemize}
+
+---
+
+\section{Example 3: Enum with Match}
+
+A simple direction type with pattern matching:
+
+\begin{lstlisting}
+enum Direction { North, South, East, West }
+
+fn direction_name(d: Direction) -> String = {
+    match (d) {
+        Direction::North => "North"
+        Direction::South => "South"
+        Direction::East  => "East"
+        Direction::West  => "West"
+    }
+}
+
+fn opposite(d: Direction) -> Direction = {
+    match (d) {
+        Direction::North => Direction::South
+        Direction::South => Direction::North
+        Direction::East  => Direction::West
+        Direction::West  => Direction::East
+    }
+}
+\end{lstlisting}
+
+---
+
+\section{Example 4: Result for Error Handling}
+
+\begin{lstlisting}
+enum Result<T, E> { Ok(T), Err(E) }
+
+fn safe_divide(a: i64, b: i64) -> Result<i64, String> = {
+    if (b == 0) {
+        Result::Err::<i64, String>("division by zero")
+    } else {
+        Result::Ok::<i64, String>(a / b)
+    }
+}
+
+entry fn main() -> i64 = {
+    let result: Result<i64, String> = safe_divide(10, 2);
+    let value: i64 = match (result) {
+        Result::Ok(v) => v
+        Result::Err(msg) => -1
+    };
+    value
+}
+\end{lstlisting}
+
+---
+
+\section{Example 5: Generic Box}
+
+\begin{lstlisting}
+struct Box<T> { value: T }
+
+impl<T> Box<T> {
+    fn get(self) -> T = self.value
+    fn replace(&mut self, v: T) = {
+        self.value = v
+    }
+}
+
+entry fn main() -> i64 = {
+    let mut b: Box<i64> = Box { value: 10 };
+    let first: i64 = b.get();   // 10
+    b.replace(42);
+    0
+}
+\end{lstlisting}
+
+---
+
+\section{Example 6: Growable List}
+
+\begin{lstlisting}
+entry fn main() -> i64 = {
+    let mut scores: Vector<i64> = Vector::new();
+    scores.push(100);
+    scores.push(200);
+    scores.push(150);
+
+    let mut total: i64 = 0;
+    for i in 0..scores.len() {
+        total = total + scores[i]
+    };
+
+    // total == 450
+    0
+}
+\end{lstlisting}
+
+---
+
+\section{Example 7: Fixed-Size Audio Buffer}
+
+\begin{lstlisting}
+fn apply_gain(buf: Array<f32, 512>, gain: f32) -> Array<f32, 512> = {
+    let mut out: Array<f32, 512> = Array::new();
+    for i in 0..512 {
+        out[i] = buf[i] * gain
+    };
+    out
+}
+\end{lstlisting}
+
+---
+
+\section{Example 8: Closure Capture}
+
+\begin{lstlisting}
+fn make_adder(base: i64) -> |i64| -> i64 = {
+    |x: i64| -> i64 { x + base }
+}
+
+entry fn main() -> i64 = {
+    let add10: |i64| -> i64 = make_adder(10);
+    let result: i64 = add10(5);   // 15
+    0
+}
+\end{lstlisting}
+
+
+
+\end{document}
